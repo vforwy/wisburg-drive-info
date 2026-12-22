@@ -3,11 +3,11 @@ const el=id=>document.getElementById(id);
 const api='https://www.googleapis.com/drive/v3/files';
 const scope='https://www.googleapis.com/auth/drive.file';
 const list=document.querySelector('section');
-let token, days, saved, date, only=false, busy=false, dirty=false, selected=new Set();
+let expires=0,token, days, saved, date, only=false, busy=false, dirty=false, selected=new Set();
 const tell=(text,bad=false)=>{el('message').textContent=text;el('message').dataset.bad=bad?'yes':'no'};
 async function request(url,options={}){
   const res=await fetch(url,{...options,cache:'no-store',headers:{Authorization:'Bearer '+token,...options.headers}});
-  if(res.status===401){el('auth').hidden=false;throw Error('授权已过期，请重新登录后提交。')}
+  if(res.status===401){expires=0;el('auth').hidden=false;throw Error('授权已过期，请点「继续」后再提交。')}
   if(!res.ok)throw Error('云盘请求失败（'+res.status+'），请检查账号和网络。');
   return res.json();
 }
@@ -25,7 +25,7 @@ function controls(){
   el('counter').textContent='已选 '+selected.size+' / '+days[date].length;
   el('state').textContent=busy?'正在同步…':dirty?'尚未提交':saved.doc.days[date]?'已同步至 Drive':'尚未选择';
   el('submit').disabled=busy||(!dirty&&!!saved.doc.days[date])||!days[date].length;
-  for(const k of ['day','filter','choices'])el(k).disabled=busy;
+  for(const k of ['day','filter','choices','reload'])el(k).disabled=busy;
 }
 function draw(){
   list.replaceChildren();
@@ -38,46 +38,78 @@ function draw(){
     line.append(name,' - '+x.title);row.append(box,line);list.append(row);
     box.onchange=()=>{
       if(box.checked)selected.add(x.id);else selected.delete(x.id);
-      dirty=true;tell('');if(only)draw();else controls();
+      dirty=true;draft(true);tell('');if(only)draw();else controls();
     };
   }
   if(!list.childElementCount){const p=document.createElement('p');p.textContent=only?'还没有选中材料':'当天没有新增材料';list.append(p)}
   controls();
 }
+function draft(write){
+  try{
+    const key='wisburg-draft:'+saved.id+':'+date;
+    if(write){
+      if(dirty)sessionStorage.setItem(key,JSON.stringify({ids:[...selected],base:saved.doc.days[date]?.submitted_at}));
+      else sessionStorage.removeItem(key);
+      return;
+    }
+    const d=JSON.parse(sessionStorage.getItem(key));
+    if(!d)return;
+    if(d.base!==saved.doc.days[date]?.submitted_at||!Array.isArray(d.ids)||!d.ids.every(id=>days[date].some(x=>x.id===id))){
+      sessionStorage.removeItem(key);tell('云端记录有变化，已加载云端版本。');return;
+    }
+    selected=new Set(d.ids);dirty=true;tell('已恢复本页未提交的选择。');
+  }catch{} // Storage may be disabled in private browsing.
+}
 function show(key){
   date=key;el('day').value=date;only=false;dirty=false;
   selected=new Set(saved.doc.days[date]?.ids||[]);
-  draw();window.scrollTo(0,0);
+  draft(false);draw();window.scrollTo(0,0);
 }
 el('day').onchange=()=>{
   if(dirty&&!confirm('切换日期会丢弃未提交的选择，继续吗？')){el('day').value=date;return}
+  if(dirty){dirty=false;draft(true)}
   tell('');show(el('day').value);
 };
 el('filter').onclick=()=>{only=!only;draw();window.scrollTo(0,0)};
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 function fail(e){tell(e.message||'请求失败，请重试。',true);el('state').textContent='未同步，请查看提示';el('message').scrollIntoView({block:'nearest'})}
 async function connected(result){
-  if(!result.access_token){fail(Error('未获得授权，点击登录可重试。'));return}
-  token=result.access_token;tell('正在读取云盘…');
+  if(!result.access_token){fail(Error('未获得授权，点击「继续」可重试。'));return}
+  token=result.access_token;
+  if(result.expires_in)expires=Date.now()+Number(result.expires_in)*1000-30000;
+  tell('正在读取云盘…');
   try{
     const [items,choices]=await Promise.all([read('candidates'),read('selection')]);
     if(dirty&&saved&&saved.id!==choices.id)throw Error('账号已变更，请切回原来的账号。');
     el('welcome').hidden=el('auth').hidden=true;tell('');
-    if(dirty){controls();return}
+    if(dirty){
+      if(!selected.size||[...selected].every(id=>items.doc.days[date]?.some(x=>x.id===id)))days[date]=items.doc.days[date]||days[date];
+      draw();tell('已保留勾选，请确认后提交。');return;
+    }
+    const previous=date;
+
     days=items.doc.days;saved=choices;
     const keys=Object.keys(days).sort().reverse();
     const asked=new URLSearchParams(location.search).get('day');
     el('day').replaceChildren(...keys.map(k=>new Option(k,k)));
-    show(keys.includes(asked)?asked:keys[0]);
+    show(keys.includes(previous)?previous:keys.includes(asked)?asked:keys[0]);
     if(asked&&!keys.includes(asked))tell('原日期不在当前列表，正在显示最近一次收录。');
     el('day').hidden=el('panel').hidden=el('bar').hidden=false;
   }catch(e){el('auth').hidden=false;fail(e)}
 }
-el('login').onclick=()=>{
+el('login').onclick=()=>authorize('');
+el('switchAccount').onclick=()=>authorize('select_account');
+el('reload').onclick=async()=>{
+  if(busy)return;
+  if(Date.now()>=expires)return authorize('');
+  busy=true;controls();
+  try{await connected({access_token:token})}finally{busy=false;controls()}
+};
+function authorize(prompt){
   if(!window.google?.accounts?.oauth2){tell('无法加载 Google 登录，请用 Safari 或 Chrome 打开并检查网络。',true);return}
-  google.accounts.oauth2.initTokenClient({
+  window.google.accounts.oauth2.initTokenClient({
     client_id:'696498361386-1vgjemji43akt2ti37fdb1as95q45opn.apps.googleusercontent.com',
-    scope,include_granted_scopes:false,callback:connected,
+    scope,prompt,include_granted_scopes:false,callback:connected,
     error_callback:()=>tell('登录未完成，请允许弹窗或用系统浏览器打开。',true)
   }).requestAccessToken();
 };
@@ -97,6 +129,6 @@ el('submit').onclick=async()=>{
     });
     const verified=await read('selection');
     if(JSON.stringify(verified.doc.days[date])!==JSON.stringify(entry))throw Error('回读校验失败，请刷新核对。');
-    saved=verified;dirty=false;
+    saved=verified;dirty=false;draft(true);
   }catch(e){fail(e)}finally{busy=false;controls()}
 };

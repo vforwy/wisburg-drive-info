@@ -7,10 +7,10 @@
 </style>
 <main><header><h1>智堡选题台</h1><select id="day" aria-label="收录日期" hidden></select></header>
 <div id="welcome"><i>W</i><h2>选择想研究的材料</h2><p>使用存放智堡资料的 Google 账号登录。勾选后提交到私人云盘，不会自动生成日报。</p></div>
-<div id="auth" style="text-align:center;padding:15px"><button id="login">使用 Google 登录</button><p><small>飞书内无法登录时，请用 Safari 或 Chrome 打开。<br><a href="privacy.html">隐私政策</a></small></p></div>
-<div id="panel" hidden><aside><small id="summary"></small><button id="filter">只看已选</button></aside>
+<div id="auth" style="text-align:center;padding:15px"><button id="login">继续</button> <button id="switchAccount">切换 Google 账号</button><p><small>飞书内无法登录时，请用 Safari 或 Chrome 打开。<br><a href="privacy.html">隐私政策</a></small></p></div>
+<div id="panel" hidden><aside><small id="summary"></small><button id="reload">刷新列表</button><button id="filter">只看已选</button></aside>
 <fieldset id="choices"><section></section></fieldset></div>
 <footer id="bar" hidden><div><span id="counter"></span><small id="state" role="status"></small></div><button id="submit">确认提交</button></footer>
 <div id="message" role="alert"></div></main>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="select.js" defer></script></html>
+<script src="select.js?v=2" defer></script></html>
