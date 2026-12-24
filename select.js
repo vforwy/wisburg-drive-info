@@ -35,7 +35,7 @@ function controls(){
 function draw(){
   list.replaceChildren();
   el('filter').textContent=only?'查看全部':'只看已选';
-  el('summary').textContent='当天收录 · '+days[date].length+' 篇';
+  el('summary').textContent='可选 · '+days[date].length+' 篇';
   for(const x of days[date]){
     if(only&&!selected.has(x.id))continue;
     const row=document.createElement('label'),box=document.createElement('input'),name=document.createElement('b'),line=document.createElement('span');
@@ -46,7 +46,7 @@ function draw(){
       dirty=true;draft(true);tell('');if(only)draw();else controls();
     };
   }
-  if(!list.childElementCount){const p=document.createElement('p');p.textContent=only?'还没有选中材料':'当天没有新增材料';list.append(p)}
+  if(!list.childElementCount){const p=document.createElement('p');p.textContent=only?'还没有选中材料':'当前没有可选材料';list.append(p)}
   controls();
 }
 function draft(write){
