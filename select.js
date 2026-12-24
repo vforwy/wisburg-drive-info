@@ -11,7 +11,7 @@ let expires=0,token, days, saved, date, only=false, busy=false, dirty=false, sel
 const tell=(text,bad=false)=>{el('message').textContent=text;el('message').dataset.bad=bad?'yes':'no'};
 async function request(url,options={}){
   const res=await fetch(url,{...options,cache:'no-store',headers:{Authorization:'Bearer '+token,...options.headers}});
-  if(res.status===401){expires=0;el('auth').hidden=false;throw Error('授权已过期，请点「继续」后再提交。')}
+  if(res.status===401){expires=0;el('auth').hidden=false;throw Error('授权已过期，请点「使用 Google 继续」后再提交。')}
   if(!res.ok)throw Error('云盘请求失败（'+res.status+'），请检查账号和网络。');
   return res.json();
 }
@@ -40,7 +40,7 @@ function draw(){
     if(only&&!selected.has(x.id))continue;
     const row=document.createElement('label'),box=document.createElement('input'),name=document.createElement('b'),line=document.createElement('span');
     box.type='checkbox';box.checked=selected.has(x.id);name.textContent=x.org;
-    line.append(name,' - '+x.title);row.append(box,line);list.append(row);
+    line.append(name,x.title);row.append(box,line);list.append(row);
     box.onchange=()=>{
       if(box.checked)selected.add(x.id);else selected.delete(x.id);
       dirty=true;draft(true);tell('');if(only)draw();else controls();
@@ -79,7 +79,7 @@ el('filter').onclick=()=>{only=!only;draw();window.scrollTo(0,0)};
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 function fail(e){tell(e.message||'请求失败，请重试。',true);el('state').textContent='未同步，请查看提示';el('message').scrollIntoView({block:'nearest'})}
 async function connected(result){
-  if(!result.access_token){fail(Error('未获得授权，点击「继续」可重试。'));return}
+  if(!result.access_token){fail(Error('未获得授权，点击「使用 Google 继续」可重试。'));return}
   token=result.access_token;
   if(result.expires_in)expires=Date.now()+Number(result.expires_in)*1000-30000;
   tell('正在读取云盘…');
