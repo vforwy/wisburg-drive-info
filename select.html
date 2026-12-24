@@ -4,13 +4,17 @@
 <title>智堡选题台</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff2ee;color:#1a332e;font:16px/1.55 -apple-system,"PingFang SC",sans-serif}main{max-width:660px;margin:auto;min-height:100dvh;background:white}header,footer,aside{display:flex;align-items:center;justify-content:space-between;gap:10px}header,footer{position:sticky;background:white;z-index:1;padding:16px 18px;border-bottom:1px solid #dee6e2;top:0}h1{font-size:20px;margin:0}small,#message{color:#587069;font-size:13px}button,select{font:inherit;color:inherit;border:none;background:transparent;cursor:pointer;touch-action:manipulation}select,#filter{background:#edf6f2;color:#096750;padding:9px 13px;border-radius:24px;font-size:14px}aside{padding:12px 18px;border-bottom:1px solid #e5ece8}label{display:flex;align-items:flex-start;gap:12px;padding:16px 18px;border-bottom:1px solid #e5ece8;cursor:pointer;overflow-wrap:anywhere}input{margin:3px 0 0;accent-color:#08634f;width:20px;height:20px;flex:none}label:has(:checked){background:#eff9f4}b,a{color:#08634f}footer{top:auto;bottom:0;padding-bottom:max(16px,env(safe-area-inset-bottom));border-top:1px solid #dce7e1}#submit,#login{border-radius:12px;padding:12px 19px;color:white;background:#08634f;font-weight:600;flex:none}button:disabled{opacity:.5}#welcome{text-align:center;padding:12vh 30px 30px}#welcome i{display:inline-grid;place-items:center;width:54px;height:54px;background:#08634f;color:white;font:bold 34px Georgia;border-radius:16px}#welcome p{color:#59736b;margin:14px auto 25px;max-width:330px;font-size:15px}h2{font-size:23px;margin:20px auto 0}#message{padding:12px 18px;white-space:pre-line}#message:empty{display:none}#message[data-bad=yes]{color:#993d20;background:#fff6ea}section p{text-align:center;color:#56746b;padding:45px 15px}#choices{margin:0;padding:0;border:none;min-width:0}#state{display:block} [hidden]{display:none!important}
+#generate{background:#08634f;color:white;border-radius:12px;padding:12px}#bar{flex-wrap:wrap}#bar:has(#generate:not([hidden])) #submit{color:#08634f;background:#edf6f2}#progress{width:100%;font-size:14px}dialog{border:0;border-radius:16px;max-width:85vw;padding:24px}dialog::backdrop{background:#132e2977}#cancel{margin-top:16px}#bar>div{flex:1;min-width:100px}#bar button{font-size:15px;font-weight:600}
+@media(max-width:480px){#bar>div{flex:0 0 100%;display:flex;justify-content:space-between;align-items:center}#bar button{flex:1;padding:12px 6px}#bar{gap:8px;padding-top:10px}}
+#progress{color:#08634f}dialog{color:inherit;width:360px}dialog h2{margin-top:0}#identity{min-height:44px}
 </style>
 <main><header><h1>智堡选题台</h1><select id="day" aria-label="收录日期" hidden></select></header>
-<div id="welcome"><i>W</i><h2>选择想研究的材料</h2><p>使用存放智堡资料的 Google 账号登录。勾选后提交到私人云盘，不会自动生成日报。</p></div>
+<div id="welcome"><i>W</i><h2>选择想研究的材料</h2><p>使用存放智堡资料的 Google 账号登录。保存选题只同步到私人云盘。确认生成报告后，日报将发布到个人飞书。</p></div>
 <div id="auth" style="text-align:center;padding:15px"><button id="login">继续</button> <button id="switchAccount">切换 Google 账号</button><p><small>飞书内无法登录时，请用 Safari 或 Chrome 打开。<br><a href="privacy.html">隐私政策</a></small></p></div>
 <div id="panel" hidden><aside><small id="summary"></small><button id="reload">刷新列表</button><button id="filter">只看已选</button></aside>
 <fieldset id="choices"><section></section></fieldset></div>
-<footer id="bar" hidden><div><span id="counter"></span><small id="state" role="status"></small></div><button id="submit">确认提交</button></footer>
+<footer id="bar" hidden><div><span id="counter"></span><small id="state" role="status"></small></div><button id="submit">保存选题</button><button id="generate" hidden>确认生成报告</button><span id="progress" role="status" hidden></span></footer>
+<dialog id="confirmReport"><h2>确认本次选题</h2><p id="details"></p><div id="identity"></div><button id="cancel">取消</button></dialog>
 <div id="message" role="alert"></div></main>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="select.js?v=2" defer></script></html>
+<script src="select.js?v=4" defer></script></html>
