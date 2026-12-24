@@ -177,44 +177,42 @@ async function fingerprint(day,snap){
   const bytes=new TextEncoder().encode(JSON.stringify([day,snap.run_id,snap.entry.submitted_at,snap.entry.ids]));
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
 }
-el('cancel').onclick=()=>el('confirmReport').close();
-el('generate').onclick=()=>{
+async function signedRequest(check,body=''){
+  const {report_d:d,report_x:x,report_y:y}=saved.props;
+  if(!d||!x||!y)throw Error('请点「刷新列表」后重试。');
+  const key=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',d,x,y},
+    {name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  const time=String(Math.floor(Date.now()/1000));
+  const bytes=new TextEncoder().encode(JSON.stringify(['wisburg.report.v1',time,check,body]));
+  const signature=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,bytes);
+  const proof='v1.'+time+'.'+btoa(String.fromCharCode(...new Uint8Array(signature)));
+  return fetch(endpoint+(check?'?check=1':''),{method:'POST',redirect:'error',headers:{
+    Authorization:'Bearer '+proof,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(20000)});
+}
+el('generate').onclick=async()=>{
   if(!endpoint||busy||!selected.size||el('generate').disabled)return;
-  if(!window.google?.accounts?.id){fail(Error('Google 登录组件未加载，请刷新重试。'));return}
-  if(Date.now()>=expires){el('auth').hidden=false;fail(Error('授权已过期，请先点击「继续」重新登录。'));return}
-  const day=date, dialog=el('confirmReport');
-  el('details').textContent=day+' · '+selected.size+' 篇。'+(mode==='probe'?'仅检查连接，不写报告，不发飞书。':'点击下方 Google 按钮完成本人确认后，将锁定本次选题、生成综合日报并发布至个人飞书。每天仅生成一次。');
-  const box=el('identity');box.replaceChildren();
-  dialog.showModal();
-  window.google.accounts.id.initialize({client_id:'696498361386-1vgjemji43akt2ti37fdb1as95q45opn.apps.googleusercontent.com',
-    callback:async result=>{
-      if(!dialog.open||day!==date||busy||!result.credential)return;
-      dialog.close();
-      busy=true;controls();
-      try{
-        const check=await fetch(endpoint+'?check=1',{method:'POST',redirect:'error',
-          headers:{Authorization:'Bearer '+result.credential},signal:AbortSignal.timeout(15000)});
-        const {status}=await check.json();
-        if(!check.ok||status!==mode){
-          tell((states[status]||'当前只开放连接测试')+'，尚未锁定选题。',true);
-          el('message').scrollIntoView({block:'nearest'});return;
-        }
-      }catch{fail(Error('无法连接报告服务，尚未锁定选题。'));return}
-      finally{busy=false;controls()}
-      if(day!==date)return;
-      const snap=mode==='probe'?{entry:{ids:[],submitted_at:day},run_id:0}:await persist(true);
-      if(!snap)return;
-      busy=true;controls();
-      try{
-        const digest=await fingerprint(day,snap);
-        const res=await fetch(endpoint,{method:'POST',redirect:'error',headers:{
-          Authorization:'Bearer '+result.credential,'Content-Type':'application/json'},
-          body:JSON.stringify({day,digest,mode}),signal:AbortSignal.timeout(20000)});
-        const {status}=await res.json();
-        if(['accepted','pending','unknown'].includes(status)) saved.props['job_'+mode+'_'+day]=status;
-        tell(states[status]||states.unknown,!res.ok);
-        el('message').scrollIntoView({block:'nearest'});
-      }catch{tell(states.unknown,true)}finally{busy=false;controls()}
-    }});
-  window.google.accounts.id.renderButton(box,{type:'standard',text:'continue_with',size:'large'});
+  if(Date.now()>=expires){authorize('');tell('登录过期，恢复勾选后请再点一次生成。');return}
+  const day=date;
+  busy=true;controls();tell('');
+  try{
+    const check=await signedRequest(true);
+    const {status}=await check.json();
+    if(!check.ok||status!==mode){
+      tell((states[status]||'当前服务模式不匹配')+'，尚未锁定选题。',true);
+      el('message').scrollIntoView({block:'nearest'});return;
+    }
+  }catch{fail(Error('无法验证报告请求，请刷新列表。尚未锁定选题。'));return}
+  finally{busy=false;controls()}
+  if(day!==date)return;
+  const snap=mode==='probe'?{entry:{ids:[],submitted_at:day},run_id:0}:await persist(true);
+  if(!snap)return;
+  busy=true;controls();
+  try{
+    const digest=await fingerprint(day,snap);
+    const res=await signedRequest(false,JSON.stringify({day,digest,mode}));
+    const {status}=await res.json();
+    if(['accepted','pending','unknown'].includes(status))saved.props['job_'+mode+'_'+day]=status;
+    if(!res.ok||!states[status])tell(states[status]||states.unknown,true);
+  }catch{saved.props['job_'+mode+'_'+day]='unknown'}
+  finally{busy=false;controls()}
 };
